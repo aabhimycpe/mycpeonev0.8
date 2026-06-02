@@ -1,0 +1,3870 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: MyCPE One — modular enterprise SaaS platform API
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: auth
+    description: Authentication and current user
+  - name: modules
+    description: Platform module catalog
+  - name: jobs
+    description: Job descriptions and postings
+  - name: candidates
+    description: Candidate management
+  - name: applications
+    description: Pipeline (candidate <-> job applications)
+  - name: notes
+    description: Candidate notes
+  - name: calls
+    description: Call recordings and summaries
+  - name: dashboard
+    description: Dashboard summaries and activity feed
+  - name: admin
+    description: Superadmin endpoints (manage businesses)
+  - name: users
+    description: User management within a business
+  - name: agents
+    description: Configurable AI agents and the tool catalog they can use
+  - name: integrations
+    description: Per-user OAuth integrations (Microsoft 365, etc.) used by agent tools
+  - name: messageTemplates
+    description: Reusable message templates with {{variable}} placeholders
+  - name: workflows
+    description: Multi-step agent workflows (handoffs, approvals, conditional branching)
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      description: Returns server health status
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+
+  /auth/login:
+    post:
+      operationId: login
+      tags: [auth]
+      summary: Sign in with email and password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginInput"
+      responses:
+        "200":
+          description: Authenticated user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CurrentUser"
+        "401":
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auth/logout:
+    post:
+      operationId: logout
+      tags: [auth]
+      summary: Sign out current user
+      responses:
+        "204":
+          description: Logged out
+
+  /me:
+    get:
+      operationId: getCurrentUser
+      tags: [auth]
+      summary: Get current authenticated user
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CurrentUser"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /admin/businesses:
+    get:
+      operationId: listBusinesses
+      tags: [admin]
+      summary: List all businesses (superadmin only)
+      responses:
+        "200":
+          description: List of businesses
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessList"
+    post:
+      operationId: createBusiness
+      tags: [admin]
+      summary: Create a business and its first business admin (superadmin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateBusinessInput"
+      responses:
+        "201":
+          description: Business created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessDetail"
+
+  /admin/businesses/{id}:
+    get:
+      operationId: getBusiness
+      tags: [admin]
+      summary: Get a business with its users (superadmin only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Business detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessDetail"
+
+  /admin/businesses/{id}/modules:
+    put:
+      operationId: setBusinessModules
+      tags: [admin]
+      summary: Set the modules a business is entitled to (superadmin only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetModulesInput"
+      responses:
+        "200":
+          description: Updated business
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessDetail"
+
+  /admin/businesses/{id}/ai-credentials:
+    get:
+      operationId: listBusinessAiCredentials
+      tags: [admin]
+      summary: List AI provider credentials for a business (superadmin only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of AI credentials (API keys masked)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiCredentialList"
+    put:
+      operationId: upsertBusinessAiCredential
+      tags: [admin]
+      summary: Create or replace an AI provider credential for a business (superadmin only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpsertAiCredentialInput"
+      responses:
+        "200":
+          description: Saved credential (API key masked)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiCredential"
+
+  /admin/businesses/{id}/ai-credentials/{provider}:
+    delete:
+      operationId: deleteBusinessAiCredential
+      tags: [admin]
+      summary: Delete an AI provider credential for a business (superadmin only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: provider
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/AiProvider"
+      responses:
+        "200":
+          description: Updated list of AI credentials
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiCredentialList"
+    patch:
+      operationId: updateBusinessAiCredential
+      tags: [admin]
+      summary: Toggle isActive / isDefault for an AI provider credential (superadmin only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: provider
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/AiProvider"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateAiCredentialInput"
+      responses:
+        "200":
+          description: Updated list of AI credentials
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiCredentialList"
+
+  /admin/businesses/{id}/ai-credentials/{provider}/test:
+    post:
+      operationId: testBusinessAiCredential
+      tags: [admin]
+      summary: Send a tiny test prompt to verify an AI provider credential works (superadmin only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: provider
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/AiProvider"
+      responses:
+        "200":
+          description: Test result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TestAiCredentialResult"
+
+  /admin/platform/r2-config:
+    get:
+      operationId: getPlatformR2Config
+      tags: [admin]
+      summary: Get the platform-wide Cloudflare R2 storage config (superadmin only)
+      responses:
+        "200":
+          description: Platform R2 config with masked keys, or null if not configured
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformR2Config"
+    put:
+      operationId: upsertPlatformR2Config
+      tags: [admin]
+      summary: Create or replace the platform-wide Cloudflare R2 config (superadmin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpsertR2ConfigInput"
+      responses:
+        "200":
+          description: Saved platform R2 config with masked keys
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformR2Config"
+    delete:
+      operationId: deletePlatformR2Config
+      tags: [admin]
+      summary: Delete the platform-wide Cloudflare R2 config (superadmin only)
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                required: [ok]
+
+  /admin/platform/r2-config/test:
+    post:
+      operationId: testPlatformR2Config
+      tags: [admin]
+      summary: Test the platform R2 connection by uploading and deleting a test object (superadmin only)
+      responses:
+        "200":
+          description: Test result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TestR2ConfigResult"
+
+  /admin/database/backups:
+    get:
+      operationId: listPlatformDbBackups
+      tags: [admin]
+      summary: List all platform PostgreSQL backups (superadmin only)
+      responses:
+        "200":
+          description: List of platform DB backups (most recent first) plus R2 configuration status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformDbBackupList"
+    post:
+      operationId: createPlatformDbBackup
+      tags: [admin]
+      summary: Trigger a new platform PostgreSQL backup (superadmin only)
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePlatformDbBackupInput"
+      responses:
+        "202":
+          description: Backup job accepted; poll the returned record for status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformDbBackup"
+
+  /admin/database/backups/{id}:
+    get:
+      operationId: getPlatformDbBackup
+      tags: [admin]
+      summary: Get a single platform DB backup record (superadmin only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Backup record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformDbBackup"
+    delete:
+      operationId: deletePlatformDbBackup
+      tags: [admin]
+      summary: Delete a platform DB backup (removes R2 object and DB record, superadmin only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                required: [ok]
+
+  /admin/database/backups/{id}/restore:
+    post:
+      operationId: restorePlatformDbBackup
+      tags: [admin]
+      summary: Restore a platform DB backup (DESTRUCTIVE — overwrites current DB; superadmin only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RestorePlatformDbBackupInput"
+      responses:
+        "200":
+          description: Restore completed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RestorePlatformDbBackupResult"
+
+  /users:
+    get:
+      operationId: listBusinessUsers
+      tags: [users]
+      summary: List users in the current business (business admin only)
+      responses:
+        "200":
+          description: List of users
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessUserList"
+    post:
+      operationId: createBusinessUser
+      tags: [users]
+      summary: Create a new user in the current business (business admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateBusinessUserInput"
+      responses:
+        "201":
+          description: User created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessUser"
+
+  /users/{id}:
+    patch:
+      operationId: updateBusinessUser
+      tags: [users]
+      summary: Update a user (role, modules, active flag, password) (business admin only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateBusinessUserInput"
+      responses:
+        "200":
+          description: Updated user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessUser"
+
+  /agent-tools:
+    get:
+      operationId: listAgentTools
+      tags: [agents]
+      summary: List all tools available to AI agents (read-only catalog)
+      responses:
+        "200":
+          description: Tool catalog
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentToolList"
+
+  /agent-templates:
+    get:
+      operationId: listAgentTemplates
+      tags: [agents]
+      summary: List pre-built AI agent templates (business admin only)
+      responses:
+        "200":
+          description: Curated agent template catalog
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentTemplateList"
+
+  /agents/ai-draft/turn:
+    post:
+      operationId: agentAiDraftTurn
+      tags: [agents]
+      summary: Run one turn of an AI-assisted agent drafting conversation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AgentAiDraftTurnRequest"
+      responses:
+        "200":
+          description: Next turn — either a clarifying question or a complete proposal
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentDraftTurnResult"
+        "412":
+          description: No AI provider is configured for this business
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: AI returned invalid output that could not be parsed/validated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: Per-business rate limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "502":
+          description: Upstream model call failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /agents:
+    get:
+      operationId: listAgents
+      tags: [agents]
+      summary: List AI agents in the current business
+      responses:
+        "200":
+          description: List of agents
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessAgentList"
+    post:
+      operationId: createAgent
+      tags: [agents]
+      summary: Create a new AI agent (business admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAgentInput"
+      responses:
+        "201":
+          description: Agent created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessAgentResponse"
+
+  /agents/{id}:
+    get:
+      operationId: getAgent
+      tags: [agents]
+      summary: Get a single agent by id
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Agent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessAgentResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    patch:
+      operationId: updateAgent
+      tags: [agents]
+      summary: Update an agent (business admin only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateAgentInput"
+      responses:
+        "200":
+          description: Updated agent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessAgentResponse"
+    delete:
+      operationId: deleteAgent
+      tags: [agents]
+      summary: Delete an agent (business admin only). System agents cannot be deleted.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                required: [ok]
+
+  /modules:
+    get:
+      operationId: listModules
+      tags: [modules]
+      summary: List all platform modules (Recruitment, HR & Admin, Learning & Development, Finance & Admin active; IT coming soon)
+      responses:
+        "200":
+          description: List of modules
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModuleList"
+
+  /jobs:
+    get:
+      operationId: listJobs
+      tags: [jobs]
+      summary: List all jobs
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [draft, published, closed]
+      responses:
+        "200":
+          description: List of jobs
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobList"
+    post:
+      operationId: createJob
+      tags: [jobs]
+      summary: Create a new job
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateJobInput"
+      responses:
+        "201":
+          description: Job created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+
+  /jobs/generate-jd:
+    post:
+      operationId: generateJobDescription
+      tags: [jobs]
+      summary: AI-generated job description from a brief
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GenerateJDInput"
+      responses:
+        "200":
+          description: Generated JD
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GeneratedJD"
+
+  /jobs/{id}:
+    get:
+      operationId: getJob
+      tags: [jobs]
+      summary: Get a job by id
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Job
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    patch:
+      operationId: updateJob
+      tags: [jobs]
+      summary: Update a job
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateJobInput"
+      responses:
+        "200":
+          description: Updated job
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: deleteJob
+      tags: [jobs]
+      summary: Delete a job
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /jobs/{id}/publish:
+    post:
+      operationId: publishJob
+      tags: [jobs]
+      summary: Publish a job to selected job boards (mock distribution)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PublishJobInput"
+      responses:
+        "200":
+          description: Published job with distribution result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublishJobResult"
+
+  /jobs/{id}/close:
+    post:
+      operationId: closeJob
+      tags: [jobs]
+      summary: Close a job
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Closed job
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+
+  /jobs/{id}/reopen:
+    post:
+      operationId: reopenJob
+      tags: [jobs]
+      summary: Reopen a closed job (sets status back to draft)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Reopened job (now in draft status)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /jobs/{id}/distributions:
+    get:
+      operationId: getJobDistributions
+      tags: [jobs]
+      summary: List distribution status for a job (LinkedIn, Indeed, Naukri, Career Page)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Distribution list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DistributionList"
+
+  /jobs/{id}/candidates:
+    get:
+      operationId: listJobCandidates
+      tags: [jobs]
+      summary: List candidates who applied to a job, with match scores
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Ranked candidate list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RankedCandidateList"
+
+  /candidates/bulk-import:
+    post:
+      operationId: bulkImportCandidates
+      tags: [candidates]
+      summary: Upload up to 50 resume files and create candidate profiles
+      description: >-
+        Accepts multipart/form-data with up to 50 resume files (PDF, DOCX, TXT, JPG, PNG).
+        Parses each file, extracts contact details via AI, deduplicates by email, creates
+        candidate rows, and queues embeddings. Optionally links candidates to a job.
+
+        **This endpoint responds with Server-Sent Events (`text/event-stream`), not JSON.**
+        It must be consumed with the Fetch API (streaming body), NOT the generated JSON client.
+        Three named event types are emitted in order:
+
+        - `progress` — emitted twice per file (before extraction and before AI parsing).
+          Data: `BulkImportProgressEvent`.
+        - `file` — emitted once per file with the final result.
+          Data: `BulkImportFileResult`.
+        - `done` — emitted once after all files complete.
+          Data: `BulkImportDoneEvent`.
+      x-streaming: true
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                files:
+                  type: array
+                  items:
+                    type: string
+                    format: binary
+                  description: Resume files to import (up to 50)
+                jobId:
+                  type: string
+                  description: Optional job ID to link new candidates to
+                source:
+                  type: string
+                  description: Source label for the imported candidates (default "import")
+              required: [files]
+      responses:
+        "200":
+          description: >-
+            Server-Sent Events stream. Each line follows the SSE protocol
+            (`event: <type>\ndata: <json>\n\n`). The stream ends after the `done` event.
+          content:
+            text/event-stream:
+              schema:
+                type: string
+                description: >-
+                  SSE stream containing `progress`, `file`, and `done` events.
+                  See BulkImportProgressEvent, BulkImportFileResult, and BulkImportDoneEvent
+                  for the JSON shape of each event's data field.
+        "400":
+          description: No files uploaded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /candidates/search:
+    post:
+      operationId: searchCandidates
+      tags: [candidates]
+      summary: Smart semantic search across the business's candidates
+      description: >-
+        Embeds the natural-language query and ranks candidates by cosine
+        similarity against per-section resume embeddings. Strictly tenant-scoped.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SearchCandidatesInput"
+      responses:
+        "200":
+          description: Ranked candidate matches
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SearchCandidatesResult"
+
+  /admin/embeddings/backfill:
+    get:
+      operationId: getCandidateEmbeddingsBackfillStatus
+      tags: [admin]
+      summary: Live backfill progress (superadmin only)
+      responses:
+        "200":
+          description: Current backfill progress
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BackfillEmbeddingsResult"
+    post:
+      operationId: backfillCandidateEmbeddings
+      tags: [admin]
+      summary: Start a batched, retrying, resumable embedding backfill (superadmin only). Returns immediately; poll GET for live progress.
+      responses:
+        "200":
+          description: Backfill kicked off (or current state if already running)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BackfillEmbeddingsResult"
+
+  /candidates:
+    get:
+      operationId: listCandidates
+      tags: [candidates]
+      summary: List all candidates
+      parameters:
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: jobId
+          in: query
+          required: false
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of candidates
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CandidateList"
+    post:
+      operationId: createCandidate
+      tags: [candidates]
+      summary: Create a candidate (career page intake or manual)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCandidateInput"
+      responses:
+        "201":
+          description: Candidate created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Candidate"
+
+  /candidates/{id}:
+    get:
+      operationId: getCandidate
+      tags: [candidates]
+      summary: Get a candidate with parsed resume data
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Candidate detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CandidateDetail"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    patch:
+      operationId: updateCandidate
+      tags: [candidates]
+      summary: Update a candidate
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCandidateInput"
+      responses:
+        "200":
+          description: Updated candidate
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Candidate"
+    delete:
+      operationId: deleteCandidate
+      tags: [candidates]
+      summary: Delete a candidate
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /applications:
+    get:
+      operationId: listApplications
+      tags: [applications]
+      summary: List applications (for pipeline view)
+      parameters:
+        - name: jobId
+          in: query
+          required: false
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of applications
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApplicationList"
+    post:
+      operationId: createApplication
+      tags: [applications]
+      summary: Create an application (link candidate to job)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateApplicationInput"
+      responses:
+        "201":
+          description: Application created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Application"
+
+  /applications/{id}/stage:
+    patch:
+      operationId: updateApplicationStage
+      tags: [applications]
+      summary: Move an application to a different pipeline stage
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateStageInput"
+      responses:
+        "200":
+          description: Updated application
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Application"
+
+  /candidates/{id}/resume:
+    get:
+      operationId: getCandidateResume
+      tags: [candidates]
+      summary: Get a short-lived signed URL for a candidate's primary resume
+      description: |
+        Returns a signed URL for the resume. The `mode` query parameter controls
+        the Content-Disposition header on the URL: `view` (default) serves the
+        file inline (suitable for an in-browser PDF viewer), `download` forces a
+        download with the original filename.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: mode
+          in: query
+          required: false
+          description: Whether the signed URL should serve the file inline or as a download.
+          schema:
+            type: string
+            enum: [view, download]
+            default: view
+      responses:
+        "200":
+          description: Signed URL and expiry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CandidateResumeUrl"
+        "404":
+          description: No resume on file
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: R2 not configured for this business
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /candidates/{id}/resume/file:
+    get:
+      operationId: streamCandidateResumeFile
+      tags: [candidates]
+      summary: Stream a candidate's primary resume file directly through the API
+      description: |
+        Streams the resume bytes through the API server (same-origin). This avoids
+        cross-origin iframe restrictions in browsers like Chrome that block embedded
+        PDFs hosted on a different origin (such as Cloudflare R2). Use this endpoint
+        as the `src` of an iframe or as a download link. The `mode` query parameter
+        controls Content-Disposition: `view` (default) serves inline, `download`
+        forces a download with the original filename.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: mode
+          in: query
+          required: false
+          description: Whether to serve the file inline or as a download.
+          schema:
+            type: string
+            enum: [view, download]
+            default: view
+      responses:
+        "200":
+          description: The resume file bytes
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        "404":
+          description: No resume on file
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "502":
+          description: Failed to fetch resume from storage
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: R2 not configured for this business
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /candidates/{id}/notes:
+    get:
+      operationId: listCandidateNotes
+      tags: [notes]
+      summary: List notes on a candidate
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Notes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NoteList"
+    post:
+      operationId: createCandidateNote
+      tags: [notes]
+      summary: Add a note to a candidate
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateNoteInput"
+      responses:
+        "201":
+          description: Note created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Note"
+
+  /candidates/{id}/calls:
+    get:
+      operationId: listCandidateCalls
+      tags: [calls]
+      summary: List call recordings for a candidate
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Calls
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CallList"
+    post:
+      operationId: createCandidateCall
+      tags: [calls]
+      summary: Upload a call recording (with mock AI summary)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCallInput"
+      responses:
+        "201":
+          description: Call created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Call"
+
+  /dashboard/summary:
+    get:
+      operationId: getDashboardSummary
+      tags: [dashboard]
+      summary: Aggregated dashboard counters and pipeline breakdown
+      responses:
+        "200":
+          description: Dashboard summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardSummary"
+
+  /dashboard/activity:
+    get:
+      operationId: getRecentActivity
+      tags: [dashboard]
+      summary: Recent platform activity feed
+      responses:
+        "200":
+          description: Activity list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActivityList"
+
+  /integrations:
+    get:
+      operationId: listIntegrations
+      tags: [integrations]
+      summary: List the current user's integrations and any business-shared ones, plus per-provider configuration status.
+      responses:
+        "200":
+          description: Integration listing
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IntegrationsListResponse"
+
+  /integrations/microsoft365/authorize:
+    get:
+      operationId: getMicrosoft365AuthorizeUrl
+      tags: [integrations]
+      summary: Build the Microsoft 365 OAuth consent URL for the current user.
+      parameters:
+        - name: scope
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [user, shared]
+            default: user
+      responses:
+        "200":
+          description: Authorization URL
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  url:
+                    type: string
+                required: [url]
+        "400":
+          description: User has no business
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Only business admins can connect a shared account
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Server is missing Microsoft 365 OAuth configuration
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /integrations/microsoft365/callback:
+    get:
+      operationId: microsoft365OAuthCallback
+      tags: [integrations]
+      summary: Microsoft OAuth redirect target. Exchanges code for tokens and 302-redirects back to the Integrations page.
+      parameters:
+        - name: code
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: state
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: error
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "302":
+          description: Redirect to /agents/integrations with success or error flag
+
+  /integrations/microsoft365/oauth-config:
+    get:
+      operationId: getMicrosoft365OauthConfig
+      tags: [integrations]
+      summary: Get the per-business Microsoft 365 OAuth app configuration (admin only).
+      responses:
+        "200":
+          description: OAuth config status (secret never returned)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Microsoft365OauthConfigStatus"
+    put:
+      operationId: upsertMicrosoft365OauthConfig
+      tags: [integrations]
+      summary: Create or replace the per-business Microsoft 365 OAuth app configuration (admin only).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpsertMicrosoft365OauthConfigInput"
+      responses:
+        "200":
+          description: Saved OAuth config status (secret never returned)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Microsoft365OauthConfigStatus"
+    delete:
+      operationId: deleteMicrosoft365OauthConfig
+      tags: [integrations]
+      summary: Revert this business to the platform default Microsoft 365 OAuth app (admin only).
+      responses:
+        "200":
+          description: OAuth config status after revert
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Microsoft365OauthConfigStatus"
+
+  /integrations/microsoft365/oauth-config/test:
+    post:
+      operationId: testMicrosoft365OauthConfig
+      tags: [integrations]
+      summary: Validate a Microsoft 365 OAuth app by requesting a token from Microsoft. Tests the saved override if the body is empty (admin only).
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpsertMicrosoft365OauthConfigInput"
+      responses:
+        "200":
+          description: Test result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Microsoft365OauthConfigTestResult"
+
+  /integrations/{id}:
+    delete:
+      operationId: deleteIntegration
+      tags: [integrations]
+      summary: Disconnect an integration. Owners can disconnect their own; business admins can disconnect any shared row in their business.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Disconnected
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                required: [ok]
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /integrations/{id}/promote-shared:
+    post:
+      operationId: promoteIntegrationToShared
+      tags: [integrations]
+      summary: Promote a connected user integration into the business's shared service account (admin only).
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Promoted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PromoteSharedResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /message-templates:
+    get:
+      operationId: listMessageTemplates
+      tags: [messageTemplates]
+      summary: List message templates for the current business.
+      responses:
+        "200":
+          description: Templates
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageTemplateList"
+    post:
+      operationId: createMessageTemplate
+      tags: [messageTemplates]
+      summary: Create a message template (admin only).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateMessageTemplateInput"
+      responses:
+        "201":
+          description: Template created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageTemplateResponse"
+
+  /message-templates/{id}:
+    patch:
+      operationId: updateMessageTemplate
+      tags: [messageTemplates]
+      summary: Update a template (admin only).
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateMessageTemplateInput"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageTemplateResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: deleteMessageTemplate
+      tags: [messageTemplates]
+      summary: Delete a template (admin only).
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                required: [ok]
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /workflows:
+    get:
+      operationId: listWorkflows
+      tags: [workflows]
+      summary: List agent workflows for the current business.
+      responses:
+        "200":
+          description: Workflows
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentWorkflowList"
+    post:
+      operationId: createWorkflow
+      tags: [workflows]
+      summary: Create a workflow with steps (admin only).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpsertWorkflowInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentWorkflowResponse"
+
+  /workflows/{id}:
+    get:
+      operationId: getWorkflow
+      tags: [workflows]
+      summary: Get a single workflow with its steps.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Workflow
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentWorkflowResponse"
+    patch:
+      operationId: updateWorkflow
+      tags: [workflows]
+      summary: Update workflow metadata and (optionally) replace its steps (admin only).
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpsertWorkflowInput"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentWorkflowResponse"
+    delete:
+      operationId: deleteWorkflow
+      tags: [workflows]
+      summary: Delete a workflow (admin only).
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                required: [ok]
+
+  /workflows/{id}/run:
+    post:
+      operationId: runWorkflow
+      tags: [workflows]
+      summary: Trigger a manual run of a workflow.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RunWorkflowInput"
+      responses:
+        "202":
+          description: Run started (or paused for approval)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkflowRunResponse"
+
+  /workflows/{id}/runs:
+    get:
+      operationId: listWorkflowRuns
+      tags: [workflows]
+      summary: List execution history for a workflow.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Runs
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkflowRunList"
+
+  /workflows/{id}/runs/{runId}:
+    get:
+      operationId: getWorkflowRun
+      tags: [workflows]
+      summary: Get a single workflow run.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: runId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Run
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkflowRunResponse"
+
+  /workflows/{id}/runs/{runId}/approve:
+    post:
+      operationId: approveWorkflowRun
+      tags: [workflows]
+      summary: Approve a paused step and resume the run (admin only).
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: runId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Resumed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkflowRunResponse"
+
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+
+    LoginInput:
+      type: object
+      properties:
+        email:
+          type: string
+        password:
+          type: string
+      required: [email, password]
+
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+        role:
+          type: string
+          enum: [superadmin, business_admin, member]
+        avatarUrl:
+          type: ["string", "null"]
+      required: [id, name, email, role, avatarUrl]
+
+    CurrentUser:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+        role:
+          type: string
+          enum: [superadmin, business_admin, member]
+        avatarUrl:
+          type: ["string", "null"]
+        businessId:
+          type: ["integer", "null"]
+        businessName:
+          type: ["string", "null"]
+        allowedModules:
+          type: array
+          items:
+            type: string
+      required: [id, name, email, role, avatarUrl, businessId, businessName, allowedModules]
+
+    Business:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        slug:
+          type: string
+        isActive:
+          type: boolean
+        userCount:
+          type: integer
+        adminName:
+          type: ["string", "null"]
+        modules:
+          type: array
+          items:
+            type: string
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, name, slug, isActive, userCount, adminName, modules, createdAt]
+
+    BusinessList:
+      type: array
+      items:
+        $ref: "#/components/schemas/Business"
+
+    BusinessUser:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+        role:
+          type: string
+          enum: [superadmin, business_admin, member]
+        isActive:
+          type: boolean
+        avatarUrl:
+          type: ["string", "null"]
+        modules:
+          type: array
+          items:
+            type: string
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, name, email, role, isActive, avatarUrl, modules, createdAt]
+
+    BusinessUserList:
+      type: array
+      items:
+        $ref: "#/components/schemas/BusinessUser"
+
+    BusinessDetail:
+      type: object
+      properties:
+        business:
+          $ref: "#/components/schemas/Business"
+        users:
+          $ref: "#/components/schemas/BusinessUserList"
+      required: [business, users]
+
+    CreateBusinessInput:
+      type: object
+      properties:
+        name:
+          type: string
+        modules:
+          type: array
+          items:
+            type: string
+        adminName:
+          type: string
+        adminEmail:
+          type: string
+        adminPassword:
+          type: string
+      required: [name, modules, adminName, adminEmail, adminPassword]
+
+    SetModulesInput:
+      type: object
+      properties:
+        modules:
+          type: array
+          items:
+            type: string
+      required: [modules]
+
+    CreateBusinessUserInput:
+      type: object
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+        password:
+          type: string
+        role:
+          type: string
+          enum: [business_admin, member]
+        modules:
+          type: array
+          items:
+            type: string
+      required: [name, email, password, role, modules]
+
+    UpdateBusinessUserInput:
+      type: object
+      properties:
+        name:
+          type: string
+        role:
+          type: string
+          enum: [business_admin, member]
+        modules:
+          type: array
+          items:
+            type: string
+        isActive:
+          type: boolean
+        password:
+          type: string
+
+    Module:
+      type: object
+      properties:
+        key:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        status:
+          type: string
+          enum: [active, coming_soon]
+        icon:
+          type: string
+        accent:
+          type: string
+      required: [key, name, description, status, icon, accent]
+
+    ModuleList:
+      type: array
+      items:
+        $ref: "#/components/schemas/Module"
+
+    Job:
+      type: object
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        department:
+          type: string
+        location:
+          type: string
+        employmentType:
+          type: string
+        experienceMin:
+          type: integer
+        experienceMax:
+          type: integer
+        salaryMin:
+          type: ["integer", "null"]
+        salaryMax:
+          type: ["integer", "null"]
+        description:
+          type: string
+        skills:
+          type: array
+          items:
+            type: string
+        status:
+          type: string
+          enum: [draft, published, closed]
+        shareableLink:
+          type: ["string", "null"]
+        publishedAt:
+          type: ["string", "null"]
+          format: date-time
+        candidateCount:
+          type: integer
+      required:
+        - id
+        - title
+        - department
+        - location
+        - employmentType
+        - experienceMin
+        - experienceMax
+        - salaryMin
+        - salaryMax
+        - description
+        - skills
+        - status
+        - shareableLink
+        - publishedAt
+        - candidateCount
+
+    JobList:
+      type: array
+      items:
+        $ref: "#/components/schemas/Job"
+
+    CreateJobInput:
+      type: object
+      properties:
+        title:
+          type: string
+        department:
+          type: string
+        location:
+          type: string
+        employmentType:
+          type: string
+        experienceMin:
+          type: integer
+        experienceMax:
+          type: integer
+        salaryMin:
+          type: ["integer", "null"]
+        salaryMax:
+          type: ["integer", "null"]
+        description:
+          type: string
+        skills:
+          type: array
+          items:
+            type: string
+        status:
+          type: string
+          enum: [draft, published]
+      required:
+        - title
+        - department
+        - location
+        - employmentType
+        - experienceMin
+        - experienceMax
+        - description
+        - skills
+
+    UpdateJobInput:
+      type: object
+      properties:
+        title:
+          type: string
+        department:
+          type: string
+        location:
+          type: string
+        employmentType:
+          type: string
+        experienceMin:
+          type: integer
+        experienceMax:
+          type: integer
+        salaryMin:
+          type: ["integer", "null"]
+        salaryMax:
+          type: ["integer", "null"]
+        description:
+          type: string
+        skills:
+          type: array
+          items:
+            type: string
+        status:
+          type: string
+          enum: [draft, published, closed]
+
+    GenerateJDInput:
+      type: object
+      properties:
+        title:
+          type: string
+        seniority:
+          type: string
+        skills:
+          type: array
+          items:
+            type: string
+        notes:
+          type: ["string", "null"]
+      required: [title, seniority, skills]
+
+    GeneratedJD:
+      type: object
+      properties:
+        description:
+          type: string
+        skills:
+          type: array
+          items:
+            type: string
+        experienceMin:
+          type: integer
+        experienceMax:
+          type: integer
+        source:
+          type: string
+          enum: [ai, mock]
+      required: [description, skills, experienceMin, experienceMax, source]
+
+    AiProvider:
+      type: string
+      enum: [openai, anthropic, gemini]
+
+    AiCredential:
+      type: object
+      properties:
+        provider:
+          $ref: "#/components/schemas/AiProvider"
+        keyLastFour:
+          type: string
+        model:
+          type: string
+        isActive:
+          type: boolean
+        isDefault:
+          type: boolean
+        updatedAt:
+          type: string
+          format: date-time
+      required: [provider, keyLastFour, model, isActive, isDefault, updatedAt]
+
+    AiCredentialList:
+      type: array
+      items:
+        $ref: "#/components/schemas/AiCredential"
+
+    UpsertAiCredentialInput:
+      type: object
+      properties:
+        provider:
+          $ref: "#/components/schemas/AiProvider"
+        apiKey:
+          type: string
+        model:
+          type: string
+        isActive:
+          type: boolean
+        isDefault:
+          type: boolean
+      required: [provider, apiKey, model]
+
+    UpdateAiCredentialInput:
+      type: object
+      properties:
+        isActive:
+          type: boolean
+        isDefault:
+          type: boolean
+        model:
+          type: string
+
+    TestAiCredentialResult:
+      type: object
+      properties:
+        ok:
+          type: boolean
+        provider:
+          $ref: "#/components/schemas/AiProvider"
+        model:
+          type: string
+        sample:
+          type: ["string", "null"]
+        error:
+          type: ["string", "null"]
+      required: [ok, provider, model, sample, error]
+
+    JobBoardPlatform:
+      type: string
+      description: Allowed job-board platforms for distribution
+      enum:
+        - LinkedIn
+        - Indeed
+        - Naukri
+        - ZipRecruiter
+        - Glassdoor
+        - Monster
+        - Google Jobs
+        - Career Page
+
+    Distribution:
+      type: object
+      properties:
+        platform:
+          $ref: "#/components/schemas/JobBoardPlatform"
+        status:
+          type: string
+          enum: [pending, posted, failed]
+        externalUrl:
+          type: ["string", "null"]
+        postedAt:
+          type: ["string", "null"]
+          format: date-time
+      required: [platform, status, externalUrl, postedAt]
+
+    DistributionList:
+      type: array
+      items:
+        $ref: "#/components/schemas/Distribution"
+
+    PublishJobInput:
+      type: object
+      properties:
+        platforms:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/JobBoardPlatform"
+      required: [platforms]
+
+    PublishJobResult:
+      type: object
+      properties:
+        job:
+          $ref: "#/components/schemas/Job"
+        distributions:
+          type: array
+          items:
+            $ref: "#/components/schemas/Distribution"
+      required: [job, distributions]
+
+    Candidate:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+        currentTitle:
+          type: ["string", "null"]
+        currentCompany:
+          type: ["string", "null"]
+        location:
+          type: ["string", "null"]
+        source:
+          type: string
+        avatarUrl:
+          type: ["string", "null"]
+        resumeFileName:
+          type: ["string", "null"]
+        primaryResumeFile:
+          oneOf:
+            - $ref: "#/components/schemas/CandidateFile"
+            - type: "null"
+      required:
+        - id
+        - name
+        - email
+        - phone
+        - currentTitle
+        - currentCompany
+        - location
+        - source
+        - avatarUrl
+        - resumeFileName
+        - primaryResumeFile
+
+    CandidateList:
+      type: array
+      items:
+        $ref: "#/components/schemas/Candidate"
+
+    ParsedResume:
+      type: object
+      properties:
+        skills:
+          type: array
+          items:
+            type: string
+        yearsOfExperience:
+          type: integer
+        education:
+          type: array
+          items:
+            type: object
+            properties:
+              degree:
+                type: string
+              institution:
+                type: string
+              year:
+                type: integer
+            required: [degree, institution, year]
+        workHistory:
+          type: array
+          items:
+            type: object
+            properties:
+              title:
+                type: string
+              company:
+                type: string
+              startYear:
+                type: integer
+              endYear:
+                type: ["integer", "null"]
+            required: [title, company, startYear, endYear]
+      required: [skills, yearsOfExperience, education, workHistory]
+
+    CandidateDetail:
+      type: object
+      properties:
+        candidate:
+          $ref: "#/components/schemas/Candidate"
+        parsedResume:
+          $ref: "#/components/schemas/ParsedResume"
+        applications:
+          type: array
+          items:
+            $ref: "#/components/schemas/ApplicationWithJob"
+      required: [candidate, parsedResume, applications]
+
+    CreateCandidateInput:
+      type: object
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+        currentTitle:
+          type: ["string", "null"]
+        currentCompany:
+          type: ["string", "null"]
+        location:
+          type: ["string", "null"]
+        source:
+          type: string
+        resumeText:
+          type: ["string", "null"]
+        resumeFileName:
+          type: ["string", "null"]
+        jobId:
+          type: ["integer", "null"]
+      required: [name, email, phone, source]
+
+    SearchCandidatesInput:
+      type: object
+      properties:
+        query:
+          type: string
+        limit:
+          type: ["integer", "null"]
+        filters:
+          type: ["object", "null"]
+          properties:
+            yoeMin:
+              type: ["integer", "null"]
+            yoeMax:
+              type: ["integer", "null"]
+            location:
+              type: ["string", "null"]
+            source:
+              type: ["string", "null"]
+      required: [query]
+
+    MatchedSection:
+      type: object
+      properties:
+        section:
+          type: string
+        snippet:
+          type: string
+        score:
+          type: number
+      required: [section, snippet, score]
+
+    RankedCandidateMatch:
+      type: object
+      properties:
+        candidate:
+          $ref: "#/components/schemas/Candidate"
+        score:
+          type: number
+        yearsOfExperience:
+          type: integer
+        matchedSections:
+          type: array
+          items:
+            $ref: "#/components/schemas/MatchedSection"
+      required: [candidate, score, yearsOfExperience, matchedSections]
+
+    SearchCandidatesResult:
+      type: object
+      properties:
+        query:
+          type: string
+        model:
+          type: string
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/RankedCandidateMatch"
+      required: [query, model, results]
+
+    BackfillEmbeddingsResult:
+      type: object
+      properties:
+        running:
+          type: boolean
+        processed:
+          type: integer
+        total:
+          type: integer
+        failed:
+          type: integer
+        percentage:
+          type: integer
+          description: Integer 0–100, derived from (processed + failed) / total.
+        model:
+          type: string
+        startedAt:
+          type: string
+          nullable: true
+        finishedAt:
+          type: string
+          nullable: true
+        lastError:
+          type: string
+          nullable: true
+      required:
+        [running, processed, total, failed, percentage, model, startedAt, finishedAt, lastError]
+
+    UpdateCandidateInput:
+      type: object
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+        currentTitle:
+          type: ["string", "null"]
+        currentCompany:
+          type: ["string", "null"]
+        location:
+          type: ["string", "null"]
+
+    RankedCandidate:
+      type: object
+      properties:
+        candidate:
+          $ref: "#/components/schemas/Candidate"
+        applicationId:
+          type: integer
+        stage:
+          type: string
+          enum: [applied, screening, interview, selected, rejected]
+        score:
+          type: integer
+        matchedSkills:
+          type: array
+          items:
+            type: string
+      required: [candidate, applicationId, stage, score, matchedSkills]
+
+    RankedCandidateList:
+      type: array
+      items:
+        $ref: "#/components/schemas/RankedCandidate"
+
+    Application:
+      type: object
+      properties:
+        id:
+          type: integer
+        candidateId:
+          type: integer
+        jobId:
+          type: integer
+        stage:
+          type: string
+          enum: [applied, screening, interview, selected, rejected]
+        score:
+          type: integer
+        appliedAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required: [id, candidateId, jobId, stage, score, appliedAt, updatedAt]
+
+    ApplicationWithJob:
+      type: object
+      properties:
+        application:
+          $ref: "#/components/schemas/Application"
+        job:
+          $ref: "#/components/schemas/Job"
+      required: [application, job]
+
+    ApplicationWithCandidate:
+      type: object
+      properties:
+        application:
+          $ref: "#/components/schemas/Application"
+        candidate:
+          $ref: "#/components/schemas/Candidate"
+        job:
+          $ref: "#/components/schemas/Job"
+      required: [application, candidate, job]
+
+    ApplicationList:
+      type: array
+      items:
+        $ref: "#/components/schemas/ApplicationWithCandidate"
+
+    CreateApplicationInput:
+      type: object
+      properties:
+        candidateId:
+          type: integer
+        jobId:
+          type: integer
+        stage:
+          type: string
+          enum: [applied, screening, interview, selected, rejected]
+      required: [candidateId, jobId]
+
+    UpdateStageInput:
+      type: object
+      properties:
+        stage:
+          type: string
+          enum: [applied, screening, interview, selected, rejected]
+      required: [stage]
+
+    Note:
+      type: object
+      properties:
+        id:
+          type: integer
+        candidateId:
+          type: integer
+        author:
+          type: string
+        body:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, candidateId, author, body, createdAt]
+
+    NoteList:
+      type: array
+      items:
+        $ref: "#/components/schemas/Note"
+
+    CreateNoteInput:
+      type: object
+      properties:
+        body:
+          type: string
+        author:
+          type: ["string", "null"]
+      required: [body]
+
+    Call:
+      type: object
+      properties:
+        id:
+          type: integer
+        candidateId:
+          type: integer
+        title:
+          type: string
+        durationSeconds:
+          type: integer
+        recordingUrl:
+          type: ["string", "null"]
+        transcript:
+          type: ["string", "null"]
+        summary:
+          type: string
+        sentiment:
+          type: string
+          enum: [positive, neutral, negative]
+        keyPoints:
+          type: array
+          items:
+            type: string
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - candidateId
+        - title
+        - durationSeconds
+        - recordingUrl
+        - transcript
+        - summary
+        - sentiment
+        - keyPoints
+        - createdAt
+
+    CallList:
+      type: array
+      items:
+        $ref: "#/components/schemas/Call"
+
+    CreateCallInput:
+      type: object
+      properties:
+        title:
+          type: string
+        durationSeconds:
+          type: integer
+        recordingUrl:
+          type: ["string", "null"]
+        transcript:
+          type: ["string", "null"]
+        notes:
+          type: ["string", "null"]
+      required: [title, durationSeconds]
+
+    PipelineBucket:
+      type: object
+      properties:
+        stage:
+          type: string
+          enum: [applied, screening, interview, selected, rejected]
+        count:
+          type: integer
+      required: [stage, count]
+
+    DashboardSummary:
+      type: object
+      properties:
+        totalJobs:
+          type: integer
+        publishedJobs:
+          type: integer
+        draftJobs:
+          type: integer
+        totalCandidates:
+          type: integer
+        newCandidatesThisWeek:
+          type: integer
+        avgMatchScore:
+          type: integer
+        pipeline:
+          type: array
+          items:
+            $ref: "#/components/schemas/PipelineBucket"
+        topJobs:
+          type: array
+          items:
+            type: object
+            properties:
+              jobId:
+                type: integer
+              title:
+                type: string
+              candidateCount:
+                type: integer
+            required: [jobId, title, candidateCount]
+      required:
+        - totalJobs
+        - publishedJobs
+        - draftJobs
+        - totalCandidates
+        - newCandidatesThisWeek
+        - avgMatchScore
+        - pipeline
+        - topJobs
+
+    Activity:
+      type: object
+      properties:
+        id:
+          type: integer
+        type:
+          type: string
+          enum: [job_created, job_published, job_closed, job_reopened, candidate_added, candidate_moved, application_received, stage_changed, note_added, call_logged]
+        actor:
+          type: string
+        message:
+          type: string
+        relatedJobId:
+          type: ["integer", "null"]
+        relatedCandidateId:
+          type: ["integer", "null"]
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, type, actor, message, relatedJobId, relatedCandidateId, createdAt]
+
+    ActivityList:
+      type: array
+      items:
+        $ref: "#/components/schemas/Activity"
+
+    BulkImportFileResult:
+      type: object
+      description: Final result for one file after all processing is complete.
+      properties:
+        fileName:
+          type: string
+        status:
+          type: string
+          enum: [created, duplicate, failed]
+        candidateId:
+          type: integer
+          nullable: true
+        candidateName:
+          type: string
+          nullable: true
+        usedVision:
+          type: boolean
+          nullable: true
+        error:
+          type: string
+          nullable: true
+      required: [fileName, status]
+
+    BulkImportProgressEvent:
+      type: object
+      description: >-
+        Emitted as an SSE `progress` event at two points per file:
+        once when text extraction starts (`extracting`) and once when AI parsing starts (`parsing`).
+      properties:
+        fileName:
+          type: string
+        stage:
+          type: string
+          enum: [extracting, parsing]
+      required: [fileName, stage]
+
+    BulkImportDoneEvent:
+      type: object
+      description: >-
+        Emitted as an SSE `done` event once all files are processed.
+        Contains the complete results array (same data already emitted via per-file `file` events).
+      properties:
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/BulkImportFileResult"
+      required: [results]
+
+    CandidateFile:
+      type: object
+      properties:
+        id:
+          type: integer
+        candidateId:
+          type: integer
+        objectKey:
+          type: string
+        originalName:
+          type: string
+        mimeType:
+          type: string
+        sizeBytes:
+          type: integer
+        storageProvider:
+          type: string
+        uploadStatus:
+          type: string
+          enum: [pending, uploaded, failed]
+        isPrimary:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - candidateId
+        - objectKey
+        - originalName
+        - mimeType
+        - sizeBytes
+        - storageProvider
+        - uploadStatus
+        - isPrimary
+        - createdAt
+        - updatedAt
+
+    CandidateResumeUrl:
+      type: object
+      properties:
+        url:
+          type: string
+        expiresAt:
+          type: string
+        fileName:
+          type: string
+      required: [url, expiresAt, fileName]
+
+    PlatformR2Config:
+      type: ["object", "null"]
+      properties:
+        id:
+          type: integer
+        accountId:
+          type: string
+        accessKeyIdHint:
+          type: string
+        secretHint:
+          type: string
+        bucketName:
+          type: string
+        region:
+          type: string
+        keyRotatedAt:
+          type: ["string", "null"]
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - accountId
+        - accessKeyIdHint
+        - secretHint
+        - bucketName
+        - region
+        - keyRotatedAt
+        - createdAt
+        - updatedAt
+
+    UpsertR2ConfigInput:
+      type: object
+      properties:
+        accountId:
+          type: string
+        accessKeyId:
+          type: string
+        secretAccessKey:
+          type: string
+        bucketName:
+          type: string
+        region:
+          type: string
+          default: "auto"
+      required:
+        - accountId
+        - accessKeyId
+        - secretAccessKey
+        - bucketName
+
+    TestR2ConfigResult:
+      type: object
+      properties:
+        ok:
+          type: boolean
+        error:
+          type: ["string", "null"]
+      required: [ok, error]
+
+    PlatformDbBackup:
+      type: object
+      properties:
+        id:
+          type: integer
+        label:
+          type: string
+        status:
+          type: string
+          enum: [pending, running, complete, failed]
+        r2ObjectKey:
+          type: ["string", "null"]
+        sizeBytes:
+          type: ["integer", "null"]
+        pgVersion:
+          type: ["string", "null"]
+        durationMs:
+          type: ["integer", "null"]
+        errorMessage:
+          type: ["string", "null"]
+        triggeredByUserId:
+          type: ["integer", "null"]
+        createdAt:
+          type: string
+          format: date-time
+        completedAt:
+          type: ["string", "null"]
+          format: date-time
+      required:
+        - id
+        - label
+        - status
+        - r2ObjectKey
+        - sizeBytes
+        - pgVersion
+        - durationMs
+        - errorMessage
+        - triggeredByUserId
+        - createdAt
+        - completedAt
+
+    PlatformDbBackupList:
+      type: object
+      properties:
+        backups:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlatformDbBackup"
+        r2Configured:
+          type: boolean
+        bucketName:
+          type: ["string", "null"]
+      required: [backups, r2Configured, bucketName]
+
+    CreatePlatformDbBackupInput:
+      type: object
+      properties:
+        label:
+          type: string
+
+    RestorePlatformDbBackupInput:
+      type: object
+      properties:
+        confirmation:
+          type: string
+          description: Must equal "CONFIRM" to proceed
+      required: [confirmation]
+
+    RestorePlatformDbBackupResult:
+      type: object
+      properties:
+        ok:
+          type: boolean
+        durationMs:
+          type: integer
+      required: [ok, durationMs]
+
+    AgentTool:
+      type: object
+      properties:
+        key:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        category:
+          type: string
+          enum: [recruitment, communication, document, search, web]
+        requiredIntegration:
+          type: ["string", "null"]
+      required: [key, name, description, category, requiredIntegration]
+
+    AgentToolList:
+      type: object
+      properties:
+        tools:
+          type: array
+          items:
+            $ref: "#/components/schemas/AgentTool"
+      required: [tools]
+
+    AgentTemplate:
+      type: object
+      properties:
+        id:
+          type: integer
+        slug:
+          type: string
+        name:
+          type: string
+        department:
+          type: string
+          enum: [recruitment, hr, ld, finance, it, general]
+        description:
+          type: string
+        systemPromptTemplate:
+          type: string
+        enabledTools:
+          type: array
+          items:
+            type: string
+        llmProvider:
+          type: string
+          enum: [openai, anthropic, gemini]
+        llmModel:
+          type: string
+        maxSteps:
+          type: integer
+        sortOrder:
+          type: integer
+      required:
+        - id
+        - slug
+        - name
+        - department
+        - description
+        - systemPromptTemplate
+        - enabledTools
+        - llmProvider
+        - llmModel
+        - maxSteps
+        - sortOrder
+
+    AgentTemplateList:
+      type: object
+      properties:
+        templates:
+          type: array
+          items:
+            $ref: "#/components/schemas/AgentTemplate"
+      required: [templates]
+
+    AgentAiDraftMessage:
+      type: object
+      properties:
+        role:
+          type: string
+          enum: [user, assistant]
+        content:
+          type: string
+      required: [role, content]
+
+    AgentAiDraftTurnRequest:
+      type: object
+      properties:
+        messages:
+          type: array
+          items:
+            $ref: "#/components/schemas/AgentAiDraftMessage"
+          minItems: 1
+          maxItems: 10
+      required: [messages]
+
+    AgentDraft:
+      type: object
+      properties:
+        name:
+          type: string
+        department:
+          type: string
+          enum: [recruitment, hr, ld, finance, it, general]
+        description:
+          type: string
+        systemPromptTemplate:
+          type: string
+        enabledTools:
+          type: array
+          items:
+            type: string
+        llmProvider:
+          type: string
+          enum: [openai, anthropic, gemini]
+        llmModel:
+          type: string
+        maxSteps:
+          type: integer
+        isActive:
+          type: boolean
+      required:
+        - name
+        - department
+        - description
+        - systemPromptTemplate
+        - enabledTools
+        - llmProvider
+        - llmModel
+        - maxSteps
+        - isActive
+
+    AgentDraftTurnResult:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum: [question, proposal]
+        question:
+          type: ["string", "null"]
+        remainingQuestions:
+          type: ["integer", "null"]
+        remainingTurns:
+          type: ["integer", "null"]
+        summary:
+          type: ["string", "null"]
+        draft:
+          oneOf:
+            - $ref: "#/components/schemas/AgentDraft"
+            - type: "null"
+        warnings:
+          type: array
+          items:
+            type: string
+      required: [kind, warnings]
+
+    BusinessAgent:
+      type: object
+      properties:
+        id:
+          type: integer
+        businessId:
+          type: integer
+        name:
+          type: string
+        department:
+          type: string
+          enum: [recruitment, hr, ld, finance, it, general]
+        description:
+          type: string
+        systemPromptTemplate:
+          type: string
+        enabledTools:
+          type: array
+          items:
+            type: string
+        llmProvider:
+          type: string
+          enum: [openai, anthropic, gemini]
+        llmModel:
+          type: string
+        maxSteps:
+          type: integer
+        isActive:
+          type: boolean
+        isSystem:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - businessId
+        - name
+        - department
+        - description
+        - systemPromptTemplate
+        - enabledTools
+        - llmProvider
+        - llmModel
+        - maxSteps
+        - isActive
+        - isSystem
+        - createdAt
+        - updatedAt
+
+    BusinessAgentList:
+      type: object
+      properties:
+        agents:
+          type: array
+          items:
+            $ref: "#/components/schemas/BusinessAgent"
+      required: [agents]
+
+    BusinessAgentResponse:
+      type: object
+      properties:
+        agent:
+          $ref: "#/components/schemas/BusinessAgent"
+      required: [agent]
+
+    CreateAgentInput:
+      type: object
+      properties:
+        name:
+          type: string
+        department:
+          type: string
+          enum: [recruitment, hr, ld, finance, it, general]
+        description:
+          type: string
+        systemPromptTemplate:
+          type: string
+        enabledTools:
+          type: array
+          items:
+            type: string
+        llmProvider:
+          type: string
+          enum: [openai, anthropic, gemini]
+          default: openai
+          description: |
+            Stored on the agent for forward compatibility, but the runtime
+            currently only executes agents whose provider is `openai`.
+            Create/update will reject `anthropic` and `gemini` until those
+            providers are wired into the engine in a later phase.
+        llmModel:
+          type: string
+          default: gpt-4o-mini
+        maxSteps:
+          type: integer
+          default: 6
+        isActive:
+          type: boolean
+          default: true
+      required: [name, department, systemPromptTemplate]
+
+    UpdateAgentInput:
+      type: object
+      properties:
+        name:
+          type: string
+        department:
+          type: string
+          enum: [recruitment, hr, ld, finance, it, general]
+        description:
+          type: string
+        systemPromptTemplate:
+          type: string
+        enabledTools:
+          type: array
+          items:
+            type: string
+        llmProvider:
+          type: string
+          enum: [openai, anthropic, gemini]
+        llmModel:
+          type: string
+        maxSteps:
+          type: integer
+        isActive:
+          type: boolean
+
+    BulkImportResponse:
+      type: object
+      description: >-
+        Aggregated import results (used only in the `done` SSE event's data payload;
+        not returned as a standalone HTTP JSON response).
+      properties:
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/BulkImportFileResult"
+      required: [results]
+
+    IntegrationProviderStatus:
+      type: object
+      properties:
+        configured:
+          type: boolean
+        source:
+          type: ["string", "null"]
+          enum: [platform, business, null]
+          description: Which credential source is currently active for this business (null when unconfigured).
+        message:
+          type: ["string", "null"]
+      required: [configured, message]
+
+    Microsoft365OauthConfigStatus:
+      type: object
+      properties:
+        source:
+          type: ["string", "null"]
+          enum: [platform, business, null]
+        configured:
+          type: boolean
+        clientIdLast4:
+          type: ["string", "null"]
+        tenantId:
+          type: ["string", "null"]
+        redirectUri:
+          type: string
+        platformAvailable:
+          type: boolean
+        updatedAt:
+          type: ["string", "null"]
+          format: date-time
+      required:
+        - source
+        - configured
+        - clientIdLast4
+        - tenantId
+        - redirectUri
+        - platformAvailable
+        - updatedAt
+
+    UpsertMicrosoft365OauthConfigInput:
+      type: object
+      properties:
+        clientId:
+          type: string
+        clientSecret:
+          type: string
+        tenantId:
+          type: string
+      required: [clientId, clientSecret]
+
+    Microsoft365OauthConfigTestResult:
+      type: object
+      properties:
+        ok:
+          type: boolean
+        message:
+          type: string
+      required: [ok, message]
+
+    UserIntegrationSummary:
+      type: object
+      properties:
+        id:
+          type: integer
+        provider:
+          type: string
+        scope:
+          type: string
+          enum: [user, shared]
+        accountEmail:
+          type: ["string", "null"]
+        accountName:
+          type: ["string", "null"]
+        connectedAt:
+          type: string
+          format: date-time
+        isActive:
+          type: boolean
+        scopes:
+          type: string
+      required:
+        - id
+        - provider
+        - scope
+        - accountEmail
+        - accountName
+        - connectedAt
+        - isActive
+        - scopes
+
+    SharedIntegrationSummary:
+      type: object
+      properties:
+        id:
+          type: integer
+        provider:
+          type: string
+        scope:
+          type: string
+          enum: [shared]
+        accountEmail:
+          type: ["string", "null"]
+        accountName:
+          type: ["string", "null"]
+        connectedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - provider
+        - scope
+        - accountEmail
+        - accountName
+        - connectedAt
+
+    IntegrationsListResponse:
+      type: object
+      properties:
+        providers:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/IntegrationProviderStatus"
+        userIntegrations:
+          type: array
+          items:
+            $ref: "#/components/schemas/UserIntegrationSummary"
+        sharedIntegrations:
+          type: array
+          items:
+            $ref: "#/components/schemas/SharedIntegrationSummary"
+      required: [providers, userIntegrations, sharedIntegrations]
+
+    PromoteSharedResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+        integration:
+          $ref: "#/components/schemas/UserIntegrationSummary"
+      required: [ok, integration]
+
+    MessageTemplate:
+      type: object
+      properties:
+        id:
+          type: integer
+        businessId:
+          type: integer
+        name:
+          type: string
+        channel:
+          type: string
+          enum: [email, teams]
+        subjectTemplate:
+          type: string
+        bodyTemplate:
+          type: string
+        variables:
+          type: array
+          items:
+            type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - businessId
+        - name
+        - channel
+        - subjectTemplate
+        - bodyTemplate
+        - variables
+        - createdAt
+        - updatedAt
+
+    MessageTemplateList:
+      type: object
+      properties:
+        templates:
+          type: array
+          items:
+            $ref: "#/components/schemas/MessageTemplate"
+      required: [templates]
+
+    MessageTemplateResponse:
+      type: object
+      properties:
+        template:
+          $ref: "#/components/schemas/MessageTemplate"
+      required: [template]
+
+    CreateMessageTemplateInput:
+      type: object
+      properties:
+        name:
+          type: string
+        channel:
+          type: string
+          enum: [email, teams]
+        subjectTemplate:
+          type: string
+        bodyTemplate:
+          type: string
+      required: [name, channel, bodyTemplate]
+
+    UpdateMessageTemplateInput:
+      type: object
+      properties:
+        name:
+          type: string
+        channel:
+          type: string
+          enum: [email, teams]
+        subjectTemplate:
+          type: string
+        bodyTemplate:
+          type: string
+
+    AgentWorkflow:
+      type: object
+      properties:
+        id:
+          type: integer
+        businessId:
+          type: integer
+        name:
+          type: string
+        description:
+          type: string
+        triggerType:
+          type: string
+          enum: [manual, scheduled, event]
+        triggerConfig:
+          type: object
+          additionalProperties: true
+        isActive:
+          type: boolean
+        lastRunAt:
+          type: ["string", "null"]
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required: [id, businessId, name, description, triggerType, triggerConfig, isActive, lastRunAt, createdAt, updatedAt]
+
+    AgentWorkflowList:
+      type: object
+      properties:
+        workflows:
+          type: array
+          items:
+            $ref: "#/components/schemas/AgentWorkflow"
+      required: [workflows]
+
+    WorkflowEdgeCondition:
+      type: ["object", "null"]
+      properties:
+        field:
+          type: string
+        op:
+          type: string
+          enum: [always, equals, not_equals, contains]
+        value:
+          type: string
+
+    WorkflowStep:
+      type: object
+      properties:
+        id:
+          type: integer
+        stepOrder:
+          type: integer
+        agentId:
+          type: integer
+        approvalRequired:
+          type: boolean
+        conditionJson:
+          $ref: "#/components/schemas/WorkflowEdgeCondition"
+        instruction:
+          type: string
+        positionX:
+          type: integer
+        positionY:
+          type: integer
+      required: [id, stepOrder, agentId, approvalRequired, instruction, positionX, positionY]
+
+    WorkflowEdge:
+      type: object
+      properties:
+        id:
+          type: integer
+        fromStepId:
+          type: ["integer", "null"]
+        toStepId:
+          type: integer
+        conditionJson:
+          $ref: "#/components/schemas/WorkflowEdgeCondition"
+        priority:
+          type: integer
+      required: [id, fromStepId, toStepId, priority]
+
+    AgentWorkflowDetail:
+      allOf:
+        - $ref: "#/components/schemas/AgentWorkflow"
+        - type: object
+          properties:
+            steps:
+              type: array
+              items:
+                $ref: "#/components/schemas/WorkflowStep"
+            edges:
+              type: array
+              items:
+                $ref: "#/components/schemas/WorkflowEdge"
+          required: [steps, edges]
+
+    AgentWorkflowResponse:
+      type: object
+      properties:
+        workflow:
+          $ref: "#/components/schemas/AgentWorkflowDetail"
+      required: [workflow]
+
+    UpsertWorkflowStepInput:
+      type: object
+      properties:
+        clientId:
+          type: string
+          description: Stable client-side step identifier referenced by edges in the same upsert payload.
+        agentId:
+          type: integer
+        approvalRequired:
+          type: boolean
+        conditionJson:
+          $ref: "#/components/schemas/WorkflowEdgeCondition"
+        instruction:
+          type: string
+        positionX:
+          type: integer
+        positionY:
+          type: integer
+      required: [agentId]
+
+    UpsertWorkflowEdgeInput:
+      type: object
+      properties:
+        fromClientId:
+          type: ["string", "null"]
+          description: clientId of the source step, or null for the workflow's start edge.
+        toClientId:
+          type: string
+        conditionJson:
+          $ref: "#/components/schemas/WorkflowEdgeCondition"
+        priority:
+          type: integer
+      required: [fromClientId, toClientId]
+
+    UpsertWorkflowInput:
+      type: object
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        triggerType:
+          type: string
+          enum: [manual, scheduled, event]
+        triggerConfig:
+          type: object
+          additionalProperties: true
+        isActive:
+          type: boolean
+        steps:
+          type: array
+          items:
+            $ref: "#/components/schemas/UpsertWorkflowStepInput"
+        edges:
+          type: array
+          items:
+            $ref: "#/components/schemas/UpsertWorkflowEdgeInput"
+      required: [name]
+
+    RunWorkflowInput:
+      type: object
+      properties:
+        triggerInput:
+          type: string
+        threadId:
+          type: integer
+
+    WorkflowRunStepLog:
+      type: object
+      properties:
+        stepId:
+          type: integer
+        stepOrder:
+          type: integer
+        agentId:
+          type: integer
+        agentName:
+          type: string
+        status:
+          type: string
+          enum: [pending, running, completed, waiting_approval, failed, skipped]
+        output:
+          type: string
+        error:
+          type: string
+        startedAt:
+          type: string
+          format: date-time
+        completedAt:
+          type: string
+          format: date-time
+        approvalRequired:
+          type: boolean
+        approvedBy:
+          type: integer
+        approvedAt:
+          type: string
+          format: date-time
+      required: [stepId, stepOrder, agentId, agentName, status, output]
+
+    WorkflowRun:
+      type: object
+      properties:
+        id:
+          type: integer
+        workflowId:
+          type: integer
+        status:
+          type: string
+          enum: [running, waiting_approval, completed, failed]
+        triggeredByUserId:
+          type: ["integer", "null"]
+        triggerInput:
+          type: string
+        threadId:
+          type: ["integer", "null"]
+        currentStepIndex:
+          type: integer
+        stepsLog:
+          type: array
+          items:
+            $ref: "#/components/schemas/WorkflowRunStepLog"
+        startedAt:
+          type: string
+          format: date-time
+        completedAt:
+          type: ["string", "null"]
+          format: date-time
+      required: [id, workflowId, status, triggeredByUserId, triggerInput, threadId, currentStepIndex, stepsLog, startedAt, completedAt]
+
+    WorkflowRunResponse:
+      type: object
+      properties:
+        run:
+          $ref: "#/components/schemas/WorkflowRun"
+      required: [run]
+
+    WorkflowRunList:
+      type: object
+      properties:
+        runs:
+          type: array
+          items:
+            $ref: "#/components/schemas/WorkflowRun"
+      required: [runs]
+

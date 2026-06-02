@@ -1,0 +1,10 @@
+[project]
+name = "repl-nix-workspace"
+version = "0.1.0"
+description = "Add your description here"
+requires-python = ">=3.11"
+dependencies = [
+    "crawl4ai>=0.8.6",
+    "fastapi>=0.136.3",
+    "uvicorn>=0.48.0",
+]
